@@ -182,7 +182,18 @@ export function metaForRoute(path: string, lang?: LangCode) {
     { name: "description", content: entry.description },
     { property: "og:title", content: entry.title },
     { property: "og:description", content: entry.description },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
     { property: "og:url", content: url },
+  ];
+}
+
+export function contentMeta(label: string, description: string) {
+  const title = `${label} — Ambeli Jeylan Law Office`;
+  return [
+    { title }, { name: "description", content: description },
+    { property: "og:title", content: title }, { property: "og:description", content: description },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ];
 }
 

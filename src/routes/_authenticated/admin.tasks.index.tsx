@@ -1,9 +1,11 @@
+import { contentMeta } from "@/lib/seo-i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/tasks/")({
+  head: () => ({ meta: contentMeta("Tasks", "Manage case assignments and task progress at Ambeli Jeylan Law Office.") }),
   component: TasksPage,
 });
 

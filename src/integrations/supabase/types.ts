@@ -151,6 +151,56 @@ export type Database = {
           },
         ]
       }
+      page_translation_drafts: {
+        Row: {
+          content: NonNullable<Json>
+          language: string
+          page_key: string
+          revision: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: NonNullable<Json>
+          language: string
+          page_key: string
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          content?: NonNullable<Json>
+          language?: string
+          page_key?: string
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      page_translation_publications: {
+        Row: {
+          content: NonNullable<Json>
+          language: string
+          page_key: string
+          published_at: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          content?: NonNullable<Json>
+          language: string
+          page_key: string
+          published_at?: string
+          revision: number
+        }
+        Update: {
+          content?: NonNullable<Json>
+          language?: string
+          page_key?: string
+          published_at?: string
+          revision?: number
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           assignee: string | null
@@ -232,6 +282,23 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      publish_page_translation: {
+        Args: {
+          _expected_revision: number
+          _language: string
+          _page_key: string
+        }
+        Returns: undefined
+      }
+      save_page_translation: {
+        Args: {
+          _content: Json
+          _expected_revision: number
+          _language: string
+          _page_key: string
+        }
+        Returns: number
       }
     }
     Enums: {

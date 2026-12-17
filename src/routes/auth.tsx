@@ -1,3 +1,4 @@
+import { contentMeta } from "@/lib/seo-i18n";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,7 +6,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Staff Sign In — Ambeli Jeylan Law Office" }] }),
+  head: () => ({ meta: contentMeta("Staff Sign In", "Staff account sign-in for the Ambeli Jeylan Law Office administration portal.") }),
   component: AuthPage,
 });
 

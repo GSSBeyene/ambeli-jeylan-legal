@@ -16,6 +16,7 @@ import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { QuoteTicker } from "@/components/site/QuoteTicker";
 import { Toaster } from "@/components/ui/sonner";
+import { PublishedCopyProvider, publishedCopyOptions } from "@/lib/published-copy";
 
 function NotFoundComponent() {
   return (
@@ -68,9 +69,10 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  validateSearch: (search: Record<string, unknown>) => ({
-    lang: typeof search.lang === "string" ? search.lang : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { lang?: string } => (
+    typeof search.lang === "string" ? { lang: search.lang } : {}
+  ),
+  loader: ({ context }) => context.queryClient.ensureQueryData(publishedCopyOptions),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -133,6 +135,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
+        <PublishedCopyProvider>
         <div className="flex min-h-screen flex-col">
           <QuoteTicker />
           <Header />
@@ -142,6 +145,7 @@ function RootComponent() {
           <Footer />
         </div>
         <Toaster richColors position="top-center" />
+        </PublishedCopyProvider>
       </I18nProvider>
     </QueryClientProvider>
   );

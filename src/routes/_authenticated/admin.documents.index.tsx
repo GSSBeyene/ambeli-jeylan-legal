@@ -1,3 +1,4 @@
+import { contentMeta } from "@/lib/seo-i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,6 +6,7 @@ import { Download, FileText } from "lucide-react";
 import { generateLegalPdf, type DocKind } from "@/lib/pdf-templates";
 
 export const Route = createFileRoute("/_authenticated/admin/documents/")({
+  head: () => ({ meta: contentMeta("Notices & Judgments", "Prepare legal notices, judgments and formal letters at Ambeli Jeylan Law Office.") }),
   component: DocumentsPage,
 });
 

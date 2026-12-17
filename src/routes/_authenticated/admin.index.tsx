@@ -1,9 +1,11 @@
+import { contentMeta } from "@/lib/seo-i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Briefcase, CheckSquare, CalendarClock, FileText } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
+  head: () => ({ meta: contentMeta("Overview", "Firm activity, recent cases and upcoming hearings at Ambeli Jeylan Law Office.") }),
   component: Dashboard,
 });
 

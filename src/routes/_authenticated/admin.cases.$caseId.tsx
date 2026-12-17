@@ -1,3 +1,4 @@
+import { contentMeta } from "@/lib/seo-i18n";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,6 +6,7 @@ import { ArrowLeft, Save, Trash2, Plus, CalendarClock, CheckSquare } from "lucid
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/cases/$caseId")({
+  head: () => ({ meta: contentMeta("Case Details", "Manage case information, court hearings and tasks at Ambeli Jeylan Law Office.") }),
   component: CaseDetail,
 });
 

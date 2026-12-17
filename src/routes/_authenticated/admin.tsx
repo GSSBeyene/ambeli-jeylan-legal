@@ -1,11 +1,12 @@
 import { createFileRoute, Outlet, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { LayoutDashboard, Briefcase, CheckSquare, FileText, LogOut, ShieldAlert } from "lucide-react";
+import { LayoutDashboard, Briefcase, CheckSquare, FileText, LogOut, ShieldAlert, Languages } from "lucide-react";
 import { toast } from "sonner";
+import { contentMeta } from "@/lib/seo-i18n";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin Panel — Ambeli Jeylan Law Office" }] }),
+  head: () => ({ meta: contentMeta("Admin Panel", "Manage cases, court dates, tasks, documents and translations for Ambeli Jeylan Law Office.") }),
   component: AdminLayout,
 });
 
@@ -77,6 +78,7 @@ function AdminLayout() {
     { to: "/admin/cases", label: "Cases", icon: Briefcase, exact: false },
     { to: "/admin/tasks", label: "Tasks", icon: CheckSquare, exact: false },
     { to: "/admin/documents", label: "Notices & Judgments", icon: FileText, exact: false },
+    { to: "/admin/translations", label: "Translations", icon: Languages, exact: false },
   ];
 
   return (
@@ -115,7 +117,7 @@ function AdminLayout() {
               })}
             </nav>
           </aside>
-          <div className="rounded-sm border border-border bg-background p-6">
+          <div className="min-w-0 border border-border bg-background p-4 sm:p-6">
             <Outlet />
           </div>
         </div>
