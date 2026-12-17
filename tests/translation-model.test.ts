@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { applyCopy, flattenCopy, validateCopy, pageKeys, languageCodes } from "./translation-model";
-import { getDefaultPageCopy } from "./page-copy-defaults";
+import { applyCopy, flattenCopy, validateCopy, pageKeys, languageCodes } from "../src/lib/translation-model";
+import { getDefaultPageCopy } from "../src/lib/page-copy-defaults";
 
 describe("page-copy editing", () => {
   test("all nine languages have valid editable page fields", () => {
