@@ -1,63 +1,85 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useSuspenseQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
-import { Suspense, useState } from "react";
+import { useSuspenseQuery, useQueryClient, queryOptions, useMutation } from "@tanstack/react-query";
+import { Suspense, useState, useEffect } from "react";
 import { Save, Send, RefreshCw, ExternalLink, Languages } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { LANGUAGES, type LangCode } from "@/lib/i18n";
 import { getDefaultPageCopy } from "@/lib/page-copy-defaults";
-import { flattenCopy, validateCopy, type PageKey, type CopyFields } from "@/lib/translation-model";
+import { flattenCopy, validateCopy, pageKeys, type PageKey, type CopyFields } from "@/lib/translation-model";
 import { readTranslationDraft, saveTranslationDraft, publishTranslation } from "@/lib/translations.functions";
 import { publishedCopyOptions } from "@/lib/published-copy";
 import { contentMeta } from "@/lib/seo-i18n";
 
-const pages: { key: PageKey; label: string; path: string }[] = [
+const pages = [
   { key: "home", label: "Home", path: "/" }, { key: "about", label: "About", path: "/about" },
   { key: "practice", label: "Practice Areas", path: "/practice-areas" }, { key: "lawyers", label: "Lawyers", path: "/lawyers" },
   { key: "contact", label: "Contact", path: "/contact" }, { key: "book", label: "Booking", path: "/book" },
   { key: "faqs", label: "FAQs", path: "/faqs" }, { key: "articles", label: "Articles", path: "/articles" },
   { key: "gallery", label: "Gallery", path: "/gallery" }, { key: "careers", label: "Careers", path: "/careers" },
-];
+] as const;
 const draftOptions = (page: PageKey, language: LangCode) => queryOptions({
   queryKey: ["translation-draft", page, language], queryFn: () => readTranslationDraft({ data: { page, language } }), staleTime: 0,
 });
 export const Route = createFileRoute("/_authenticated/admin/translations")({
+  validateSearch: (search: Record<string, unknown>): { page?: string; language?: string; version?: string } => ({
+    ...(typeof search.page === "string" ? { page: search.page } : {}),
+    ...(typeof search.language === "string" ? { language: search.language } : {}),
+    ...(typeof search.version === "string" ? { version: search.version } : {}),
+  }),
+  loaderDeps: ({ search }) => ({ page: search.page, language: search.language }),
   head: () => ({ meta: contentMeta("Translations", "Edit, save drafts and publish multilingual page text for Ambeli Jeylan Law Office.") }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(draftOptions("home", "en")),
+  loader: ({ context, deps }) => context.queryClient.ensureQueryData(draftOptions(
+    pageKeys.find((key) => key === deps.page) ?? "home",
+    LANGUAGES.find((item) => item.code === deps.language)?.code ?? "en",
+  )),
+  errorComponent: ({ error, reset }) => {
+    const router = useRouter();
+    return <div role="alert" className="space-y-4 p-6"><p>{error instanceof Error ? error.message : "Translation could not be loaded."}</p><Button onClick={() => { router.invalidate(); reset(); }}>Try again</Button></div>;
+  },
+  notFoundComponent: () => <p>Translation not found.</p>,
   component: TranslationsPage,
 });
 function TranslationsPage() {
-  const [page, setPage] = useState<PageKey>("home");
-  const [language, setLanguage] = useState<LangCode>("en");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const page = pageKeys.find((key) => key === search.page) ?? "home";
+  const language = LANGUAGES.find((item) => item.code === search.language)?.code ?? "en";
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  function switchTo(change: () => void) {
-    if (dirty && !window.confirm("Discard unsaved changes?")) return;
-    setDirty(false); change();
-  }
+  useBlocker({ shouldBlockFn: ({ current, next }) => dirty && (
+    current.pathname !== next.pathname ||
+    ("page" in current.search ? current.search.page : undefined) !== ("page" in next.search ? next.search.page : undefined) ||
+    ("language" in current.search ? current.search.language : undefined) !== ("language" in next.search ? next.search.language : undefined)
+  ) && !window.confirm("Discard unsaved changes?"), enableBeforeUnload: dirty });
   return <div className="space-y-6 min-w-0">
     <div className="flex items-center gap-3"><Languages className="h-6 w-6 text-accent" /><h2 className="font-serif text-2xl text-navy">Page translations</h2></div>
     <div className="grid gap-4 sm:grid-cols-2">
-      <label className="space-y-2 text-sm font-medium">Page<select aria-label="Page" disabled={busy} value={page} onChange={(e) => switchTo(() => setPage(e.target.value as PageKey))} className="block w-full rounded-sm border border-input bg-background p-2.5">{pages.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
-      <label className="space-y-2 text-sm font-medium">Language<select aria-label="Language" disabled={busy} value={language} onChange={(e) => switchTo(() => setLanguage(e.target.value as LangCode))} className="block w-full rounded-sm border border-input bg-background p-2.5">{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label} — {l.native}</option>)}</select></label>
+      <label className="space-y-2 text-sm font-medium">Page<select aria-label="Page" disabled={busy} value={page} onChange={(e) => navigate({ to: ".", search: (prev) => ({ ...prev, page: e.target.value }) })} className="block w-full rounded-sm border border-input bg-background p-2.5">{pages.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
+      <label className="space-y-2 text-sm font-medium">Language<select aria-label="Language" disabled={busy} value={language} onChange={(e) => navigate({ to: ".", search: (prev) => ({ ...prev, language: e.target.value }) })} className="block w-full rounded-sm border border-input bg-background p-2.5">{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label} — {l.native}</option>)}</select></label>
     </div>
     <Suspense fallback={<p className="text-muted-foreground">Loading translation…</p>}><Editor key={`${page}-${language}`} page={page} language={language} onDirty={setDirty} onBusy={setBusy} /></Suspense>
   </div>;
 }
 function Editor({ page, language, onDirty, onBusy }: { page: PageKey; language: LangCode; onDirty: (dirty: boolean) => void; onBusy: (busy: boolean) => void }) {
+  useEffect(() => { onDirty(false); }, [onDirty]);
   const { data } = useSuspenseQuery(draftOptions(page, language));
   const [fields, setFields] = useState<CopyFields>(data.content);
   const [savedFields, setSavedFields] = useState<CopyFields>(data.content);
   const [revision, setRevision] = useState(data.revision);
-  const [mode, setMode] = useState<"draft" | "published">("draft");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const mode = search.version === "published" ? "published" : "draft";
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState(false);
   const [error, setError] = useState("");
   const client = useQueryClient();
   const save = useServerFn(saveTranslationDraft);
   const publish = useServerFn(publishTranslation);
+  const saveMutation = useMutation({ mutationFn: save });
+  const publishMutation = useMutation({ mutationFn: publish });
   const baseline = flattenCopy(getDefaultPageCopy(language)[page]);
   const english = flattenCopy(getDefaultPageCopy("en")[page]);
   const dirty = JSON.stringify(fields) !== JSON.stringify(savedFields);
@@ -69,11 +91,11 @@ function Editor({ page, language, onDirty, onBusy }: { page: PageKey; language: 
     try {
       if (action === "save") {
         validateCopy(baseline, fields);
-        const result = await save({ data: { page, language, content: fields, revision } });
+        const result = await saveMutation.mutateAsync({ data: { page, language, content: fields, revision } });
         setRevision(result.revision); setSavedFields({ ...fields }); onDirty(false);
         toast.success("Draft saved. Published text is unchanged.");
       } else if (action === "publish") {
-        await publish({ data: { page, language, revision } });
+        await publishMutation.mutateAsync({ data: { page, language, revision } });
         toast.success("Translation published.");
         await client.invalidateQueries({ queryKey: publishedCopyOptions.queryKey });
       }
@@ -89,10 +111,10 @@ function Editor({ page, language, onDirty, onBusy }: { page: PageKey; language: 
   return <div className="space-y-5">
     <div className="flex flex-wrap justify-between items-center gap-3 border-y border-border py-4">
       <div className="flex gap-1" role="group" aria-label="Copy version">
-        <Button variant={mode === "draft" ? "default" : "outline"} onClick={() => setMode("draft")}>Draft</Button>
-        <Button variant={mode === "published" ? "default" : "outline"} onClick={() => setMode("published")}>Published</Button>
+        <Button variant={mode === "draft" ? "default" : "outline"} onClick={() => navigate({ to: ".", search: (prev) => ({ ...prev, version: "draft" }) })}>Draft</Button>
+        <Button variant={mode === "published" ? "default" : "outline"} onClick={() => navigate({ to: ".", search: (prev) => ({ ...prev, version: "published" }) })}>Published</Button>
       </div>
-      <Button variant="outline" asChild><a href={`${selectedPage?.path ?? "/"}?lang=${language}`} target="_blank" rel="noopener noreferrer"><ExternalLink />View page</a></Button>
+      <Button variant="outline" asChild><Link to={selectedPage?.path ?? "/"} search={{ lang: language }} target="_blank" rel="noopener noreferrer"><ExternalLink />View page</Link></Button>
     </div>
     <div className="text-sm text-muted-foreground flex flex-wrap gap-x-5 gap-y-1" aria-live="polite">
       <span>{dirty ? "Unsaved changes" : revision ? `Saved draft · revision ${revision}` : "Original translation"}</span>
