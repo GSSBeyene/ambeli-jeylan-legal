@@ -4,6 +4,25 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { getDefaultPageCopy } from "@/lib/page-copy-defaults";
 import { flattenCopy, safeFields, selectionSchema, saveSchema, publishSchema, validateCopy } from "@/lib/translation-model";
+import { reviewInputSchema, checkReviewFields, reviewSnapshot } from "@/lib/translation-review";
+
+export const reviewTranslationDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator(reviewInputSchema)
+  .handler(async ({ data, context }) => {
+    const { data: admin, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (roleError || !admin) throw new Error("Admin access required.");
+    const defaults = flattenCopy(getDefaultPageCopy("en")[data.page]);
+    checkReviewFields(defaults, data.content);
+    const { data: published, error } = await context.supabase.from("page_translation_publications")
+      .select("content").eq("page_key", data.page).eq("language", "en").maybeSingle();
+    if (error) throw new Error("English reference could not be loaded. Your draft is unchanged.");
+    const reference = { ...defaults };
+    const overrides = safeFields(published?.content);
+    for (const key of Object.keys(reference)) if (typeof overrides[key] === "string") reference[key] = overrides[key];
+    const { runTranslationReview } = await import("@/lib/translation-review.server");
+    const review = await runTranslationReview(data.page, data.language, reference, data.content);
+    return { ...review, checkedAt: new Date().toISOString(), snapshot: reviewSnapshot(data.content) };
+  });
 
 export const readPublishedTranslations = createServerFn({ method: "GET" }).handler(async () => {
   const url = process.env['SUPABASE_URL'];

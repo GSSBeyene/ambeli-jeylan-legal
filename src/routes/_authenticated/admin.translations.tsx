@@ -2,14 +2,15 @@ import { createFileRoute, Link, useBlocker, useRouter } from "@tanstack/react-ro
 import { useServerFn } from "@tanstack/react-start";
 import { useSuspenseQuery, useQueryClient, queryOptions, useMutation } from "@tanstack/react-query";
 import { Suspense, useState, useEffect } from "react";
-import { Save, Send, RefreshCw, ExternalLink, Languages } from "lucide-react";
+import { Save, Send, RefreshCw, ExternalLink, Languages, Sparkles, LoaderCircle, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { LANGUAGES, type LangCode } from "@/lib/i18n";
 import { getDefaultPageCopy } from "@/lib/page-copy-defaults";
 import { flattenCopy, validateCopy, pageKeys, type PageKey, type CopyFields } from "@/lib/translation-model";
-import { readTranslationDraft, saveTranslationDraft, publishTranslation } from "@/lib/translations.functions";
+import { readTranslationDraft, saveTranslationDraft, publishTranslation, reviewTranslationDraft } from "@/lib/translations.functions";
+import { reviewInputSchema, reviewSnapshot, type TranslationReview } from "@/lib/translation-review";
 import { publishedCopyOptions } from "@/lib/published-copy";
 import { contentMeta } from "@/lib/seo-i18n";
 
@@ -75,6 +76,10 @@ function Editor({ page, language, onDirty, onBusy }: { page: PageKey; language: 
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState(false);
   const [error, setError] = useState("");
+  const [review, setReview] = useState<TranslationReview | null>(null);
+  const [reviewError, setReviewError] = useState("");
+  const reviewDraft = useServerFn(reviewTranslationDraft);
+  const reviewMutation = useMutation({ mutationFn: reviewDraft, retry: false });
   const client = useQueryClient();
   const save = useServerFn(saveTranslationDraft);
   const publish = useServerFn(publishTranslation);
@@ -86,6 +91,18 @@ function Editor({ page, language, onDirty, onBusy }: { page: PageKey; language: 
   const changes = Object.keys(fields).filter((key) => fields[key] !== data.publishedContent[key]).length;
   const dir = language === "ar" ? "rtl" : "ltr";
   const selectedPage = pages.find((p) => p.key === page);
+  const reviewStale = review !== null && review.snapshot !== reviewSnapshot(fields);
+  async function reviewCurrentDraft() {
+    if (busy || reviewMutation.isPending) return;
+    setReviewError(""); setBusy(true); onBusy(true);
+    try {
+      const input = reviewInputSchema.parse({ page, language, content: fields });
+      const result = await reviewMutation.mutateAsync({ data: input });
+      setReview(result);
+    } catch {
+      setReviewError("Review could not be completed. Your draft is unchanged. Check your admin access and AI request activity before trying again.");
+    } finally { setBusy(false); onBusy(false); }
+  }
   async function run(action: "save" | "publish" | "reload") {
     setBusy(true); onBusy(true); setError("");
     try {
@@ -127,6 +144,26 @@ function Editor({ page, language, onDirty, onBusy }: { page: PageKey; language: 
       <Button disabled={busy || dirty || !revision || (revision === data.publishedRevision)} onClick={() => setConfirmation(true)}><Send />Publish</Button>
       <Button variant="outline" disabled={busy} onClick={() => { if (!dirty || window.confirm("Discard unsaved changes and reload?")) run("reload"); }}><RefreshCw />Reload</Button>
     </div>
+    <section aria-label="AI translation review" className="rounded-sm border border-border bg-secondary/30 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h3 className="font-serif text-lg text-navy">AI translation review</h3><p className="mt-1 text-xs text-muted-foreground">Check the current draft against English page text. AI flags are suggestions, not approval to publish.</p></div>
+        <Button variant="outline" disabled={busy || mode !== "draft"} onClick={reviewCurrentDraft}>
+          {reviewMutation.isPending ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{reviewMutation.isPending ? "Reviewing draft…" : "Review draft with AI"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">Only this page’s draft and English reference are sent to AI Gateway when you click review. Reviews use workspace AI credits and never save, rewrite, or publish text.</p>
+      {reviewMutation.isPending && <p role="status" className="text-sm">Checking completeness and consistency. Please keep this editor open.</p>}
+      {reviewError && <p role="alert" className="text-sm text-destructive">{reviewError}</p>}
+      {review && <div aria-live="polite" className="space-y-3">
+        {reviewStale && <p role="status" className="text-sm font-medium text-navy">Draft changed since review. Run a new review before relying on these flags.</p>}
+        {review.warning && <p role="alert" className="text-sm text-destructive">{review.warning}</p>}
+        <p className="text-sm">{review.warning ? "Basic checks only" : "AI review complete"} · {review.issues.length} {review.issues.length === 1 ? "flag" : "flags"} · {new Date(review.checkedAt).toLocaleTimeString()}</p>
+        {!review.warning && review.issues.length === 0 && <p className="text-sm text-muted-foreground">No issues flagged. A fluent reviewer should still check the translation before publishing.</p>}
+        {review.issues.length > 0 && <ul className="space-y-2">{review.issues.map((issue, index) => <li key={`${issue.field}-${issue.kind}-${index}`} className={`border border-border rounded-sm bg-background p-3 text-sm ${reviewStale ? "opacity-60" : ""}`}>
+          <div className="flex items-start gap-2"><TriangleAlert className="h-4 w-4 shrink-0 mt-0.5 text-accent" /><div className="min-w-0"><button type="button" className="font-medium underline underline-offset-2 break-all text-navy" onClick={() => document.getElementById(`copy-${issue.field}`)?.focus()}>{issue.field}</button><span className="ml-2 text-xs capitalize text-muted-foreground">{issue.kind}</span><p className="mt-1 break-words">{issue.reason}</p></div></div>
+        </li>)}</ul>}
+      </div>}
+    </section>
     <div className="divide-y divide-border">
       {Object.keys(baseline).map((key) => <div key={key} className="grid gap-3 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="min-w-0"><label htmlFor={`copy-${key}`} className="block text-sm font-medium break-words">{key.split(".").map((part) => /^\d+$/.test(part) ? String(Number(part) + 1) : part.replace(/([A-Z])/g, " $1")).join(" · ")}</label>{language !== "en" && <p className="mt-2 text-xs text-muted-foreground whitespace-pre-wrap break-words" lang="en">{english[key]}</p>}</div>

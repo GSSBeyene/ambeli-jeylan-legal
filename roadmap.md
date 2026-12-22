@@ -1,5 +1,4 @@
-# Translation editor
-- [x] Store private drafts and public translations with admin-only publishing.
-- [x] Add per-page, per-language field editor with draft saving and publishing.
-- [x] Use published copy on visitor pages, retaining existing translations as defaults.
-- [x] Test draft privacy, publishing, language isolation, and the signed-in editing flow.
+# AI translation review
+- [ ] Add admin-only AI Gateway review with validated field-specific reasons.
+- [ ] Show review status, flags, and stale-result warnings in the translation editor.
+- [ ] Test incomplete fields, model response validation, access control, and the live review flow.
